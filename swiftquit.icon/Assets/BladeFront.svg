@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="coralBlade" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FF6247"/>
+      <stop offset="100%" stop-color="#E02438"/>
+    </linearGradient>
+  </defs>
+  <!-- Front bar (/): coral-red, optically centered at (512, 512) -->
+  <g transform="rotate(-45 512 512)">
+    <rect x="206" y="444" width="612" height="136" rx="28" fill="url(#coralBlade)"/>
+  </g>
+</svg>

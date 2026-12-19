@@ -102,9 +102,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if settingsWindow == nil {
             let view = SettingsView(settings: settings, loginItems: loginItems, runtime: runtime)
             let window = NSWindow(contentViewController: NSHostingController(rootView: view))
-            window.title = "Swift Quit Settings"
-            window.styleMask = [.titled, .closable, .miniaturizable]
-            window.setContentSize(NSSize(width: 560, height: 740))
+            window.title = "Swift Quit"
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+            window.isMovableByWindowBackground = true
+            window.tabbingMode = .disallowed
+            window.collectionBehavior = [.managed, .fullScreenNone]
+            window.minSize = NSSize(width: 500, height: 560)
+            window.maxSize = NSSize(width: 680, height: 980)
+            window.setContentSize(NSSize(width: 540, height: 716))
             window.isReleasedWhenClosed = false
             window.center()
             settingsWindow = NSWindowController(window: window)

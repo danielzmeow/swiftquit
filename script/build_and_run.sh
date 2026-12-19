@@ -15,10 +15,14 @@ APP_BUNDLE="$BUILD_DIR/Build/Products/Debug/Swift Quit.app"
 if [[ "$MODE" != --build ]]; then
   pkill -f "^$APP_BUNDLE/Contents/MacOS/Swift Quit" >/dev/null 2>&1 || true
 fi
+SIGNING_ARGS=()
+if [[ -n "${SWIFTQUIT_CODE_SIGN_IDENTITY:-}" ]]; then
+  SIGNING_ARGS+=(CODE_SIGN_IDENTITY="$SWIFTQUIT_CODE_SIGN_IDENTITY")
+fi
 xcodebuild -project "$ROOT_DIR/Swift Quit.xcodeproj" -scheme 'Swift Quit' \
   -configuration Debug -destination 'platform=macOS' -derivedDataPath "$BUILD_DIR" \
   -clonedSourcePackagesDirPath "${SWIFTQUIT_PACKAGES_DIR:-$BUILD_DIR/SourcePackages}" \
-  CODE_SIGN_IDENTITY=- build
+  ${SIGNING_ARGS[@]+"${SIGNING_ARGS[@]}"} build
 case "$MODE" in
   --build) echo "Built: $APP_BUNDLE" ;;
   --background) /usr/bin/open -g -n "$APP_BUNDLE" --args --background ;;

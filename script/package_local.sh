@@ -16,11 +16,14 @@ if [[ -e "$APP_BUNDLE" ]]; then
   echo "Move the existing $APP_BUNDLE aside before packaging again." >&2
   exit 1
 fi
+SIGNING_ARGS=()
+if [[ "${SWIFTQUIT_ADHOC_SIGN:-0}" == "1" ]]; then
+  SIGNING_ARGS+=(CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= CODE_SIGN_IDENTITY=-)
+fi
 xcodebuild -project "$ROOT_DIR/Swift Quit.xcodeproj" -scheme 'Swift Quit' \
   -configuration Release -destination "platform=macOS,arch=$ARCH" \
   -derivedDataPath "$BUILD_DIR" -clonedSourcePackagesDirPath "$PACKAGES_DIR" \
-  ARCHS="$ARCH" ONLY_ACTIVE_ARCH=YES CODE_SIGN_STYLE=Manual \
-  DEVELOPMENT_TEAM= CODE_SIGN_IDENTITY=- build
+  ARCHS="$ARCH" ONLY_ACTIVE_ARCH=YES ${SIGNING_ARGS[@]+"${SIGNING_ARGS[@]}"} build
 /usr/bin/ditto "$BUILD_DIR/Build/Products/Release/Swift Quit.app" "$APP_BUNDLE"
 /usr/bin/codesign --verify --deep --strict --verbose=2 "$APP_BUNDLE"
 /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$APP_BUNDLE" "$ARCHIVE"

@@ -15,7 +15,28 @@ private struct SystemLoginItemClient: LoginItemClient {
     func unregister() throws { try SMAppService.mainApp.unregister() }
     func disableLegacyHelper() -> Bool {
         guard let identifier = Bundle.main.bundleIdentifier else { return false }
-        return SMLoginItemSetEnabled((identifier + "-LaunchAtLoginHelper") as CFString, false)
+        let helperIdentifier = identifier + "-LaunchAtLoginHelper"
+        let helperService = SMAppService.loginItem(identifier: helperIdentifier)
+        let helperURL = Bundle.main.bundleURL
+            .appendingPathComponent("Contents/Library/LoginItems")
+            .appendingPathComponent("\(helperIdentifier).app")
+        let helperExists = FileManager.default.fileExists(atPath: helperURL.path)
+
+        if helperService.status == .enabled || helperService.status == .requiresApproval {
+            do {
+                try helperService.unregister()
+                return true
+            } catch {
+                return SMLoginItemSetEnabled(helperIdentifier as CFString, false)
+            }
+        }
+
+        if helperExists {
+            return SMLoginItemSetEnabled(helperIdentifier as CFString, false)
+        }
+
+        // The legacy helper bundle has been removed and is not registered with BTM.
+        return true
     }
 }
 
@@ -79,7 +100,10 @@ final class LoginItemService: ObservableObject {
     private func recordCleanupResult(_ succeeded: Bool) {
         defaults.set(succeeded, forKey: "SwiftQuitLoginItemMigrated")
         defaults.set(!succeeded, forKey: "SwiftQuitLegacyLoginCleanupPending")
-        if !succeeded {
+        if succeeded {
+            errorMessage = nil
+            defaults.removeObject(forKey: "launchAtLogin.isEnabled")
+        } else {
             errorMessage = "The previous login helper could not be disabled. Remove its entry in System Settings → General → Login Items."
         }
     }

@@ -12,23 +12,29 @@ import Swindler
 import PromiseKit
 
 class SwiftQuit {
-    
-    class func activateAutomaticAppClosing(state: Swindler.State){
+    private static let excludedServices: Set<String> = [
+        "/System/Library/CoreServices/Spotlight.app",
+        "/System/Library/CoreServices/Finder.app",
+        "/System/Library/CoreServices/NotificationCenter.app"
+    ]
+
+    class func activateAutomaticAppClosing(state: Swindler.State) {
         state.on { (event: WindowDestroyedEvent) in
             if !event.window.application.knownWindows.isEmpty {
                 print("Application still has windows; aborting")
                 return
             }
-            
+
             let processIdentifier = event.window.application.processIdentifier
-            closeApplication(pid:processIdentifier, eventApp:event.window.application)
+            closeApplication(pid: processIdentifier, eventApp: event.window.application)
         }
     }
-    
-    class func closeApplication(pid:Int32, eventApp:Swindler.Application) {
-        let myAppPid = ProcessInfo.processInfo.processIdentifier
 
-        guard let app = AppKit.NSRunningApplication.init(processIdentifier: pid) else {
+    class func closeApplication(pid: Int32, eventApp: Swindler.Application) {
+        let myAppPid = ProcessInfo.processInfo.processIdentifier
+        guard myAppPid != pid else { return }
+
+        guard let app = NSRunningApplication(processIdentifier: pid) else {
             print("Application with PID \(pid) no longer running")
             return
         }
@@ -37,45 +43,46 @@ class SwiftQuit {
             print("Application with PID \(pid) has no bundle URL")
             return
         }
-        var applicationName = bundleURL.absoluteString
 
-        print(app.isFinishedLaunching);
-        
-        if(app.isFinishedLaunching){
-            applicationName.remove(at: applicationName.index(before: applicationName.endIndex))
-            applicationName = applicationName.replacingOccurrences(of: "file://", with: "")
-            applicationName = applicationName.replacingOccurrences(of: "%20", with: " ")
-            
-            if(myAppPid != pid){
-                
-                let excludedServices:[String] = ["/System/Library/CoreServices/Spotlight.app","/System/Library/CoreServices/Finder.app","/System/Library/CoreServices/NotificationCenter.app"];
-                
-                if(!excludedServices.contains(applicationName)){
-                    if (shouldCloseApplication(applicationName: applicationName)) {
-                        
-                        print(applicationName)
-                        
-                        let closeDelay = AppSettings.shared.closeDelay
-                        DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(closeDelay)) {
-                            if eventApp.knownWindows.isEmpty {
-                                terminateApplication(app: app)
-                            }
-                        }
-                    }
-                }
+        guard app.isFinishedLaunching else { return }
+
+        let applicationPath = bundleURL.standardizedFileURL.path
+        guard !excludedServices.contains(applicationPath) else { return }
+        guard AppSettings.shared.effectiveQuitAction(for: applicationPath) != nil else { return }
+
+        let closeDelay = AppSettings.shared.closeDelay
+        DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(closeDelay)) {
+            guard eventApp.knownWindows.isEmpty, !app.isTerminated else { return }
+            guard let action = AppSettings.shared.effectiveQuitAction(for: applicationPath) else { return }
+            terminateApplication(app: app, action: action, eventApp: eventApp)
+        }
+    }
+
+    class func shouldCloseApplication(applicationName: String) -> Bool {
+        AppSettings.shared.effectiveQuitAction(for: applicationName) != nil
+    }
+
+    class func terminateApplication(
+        app: NSRunningApplication,
+        action: AppSettings.AppQuitAction = .quit,
+        eventApp: Swindler.Application? = nil
+    ) {
+        let name = app.localizedName ?? "<no_name>"
+        switch action {
+        case .keepRunning:
+            print("Kept running in background: \(name)")
+        case .quit:
+            print("Terminated \(name)")
+            app.terminate()
+        case .forceQuit:
+            print("Terminating (with force fallback): \(name)")
+            app.terminate()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                guard !app.isTerminated else { return }
+                if let eventApp, !eventApp.knownWindows.isEmpty { return }
+                print("Force terminated \(name)")
+                app.forceTerminate()
             }
         }
-        
-        
     }
-    
-    class func shouldCloseApplication(applicationName:String) -> Bool {
-        return (AppSettings.shared.ruleMode == .excludeApps && !AppSettings.shared.applicationPaths.contains(applicationName)) || (AppSettings.shared.ruleMode == .includeApps && AppSettings.shared.applicationPaths.contains(applicationName))
-    }
-    
-    class func terminateApplication(app:NSRunningApplication) {
-        print("Terminated " + (app.localizedName ?? "<no_name>"))
-        app.terminate()
-    }
-    
 }

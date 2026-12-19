@@ -51,6 +51,7 @@ final class FakeLoginItem: LoginItemClient {
 }
 
 defaults.set(["launchAtLogin": "true"], forKey: "SwiftQuitSettings")
+defaults.set(true, forKey: "launchAtLogin.isEnabled")
 let client = FakeLoginItem()
 let login = LoginItemService(client: client, defaults: defaults)
 client.failRegistration = true
@@ -63,6 +64,8 @@ login.migrateIfNeeded()
 check(login.status == .requiresApproval && login.isRegistered, "Pending approval must be represented accurately")
 check(client.cleanups == 1 && defaults.bool(forKey: "SwiftQuitLoginItemMigrated"),
       "Successful migration must disable the legacy helper")
+check(defaults.object(forKey: "launchAtLogin.isEnabled") == nil,
+      "Successful migration must clear the obsolete LaunchAtLogin defaults key")
 let registrations = client.registrations
 login.migrateIfNeeded()
 check(client.registrations == registrations, "Migration must not repeat after success")
@@ -83,4 +86,50 @@ client.cleanupSucceeds = true
 login.migrateIfNeeded()
 check(client.status == .notRegistered && defaults.bool(forKey: "SwiftQuitLoginItemMigrated"),
       "Retrying helper cleanup must not re-enable startup")
+check(login.errorMessage == nil,
+      "Successful cleanup retry must clear any previous migration error")
+
+let actionSuite = "SwiftQuitActionTests.\(UUID().uuidString)"
+let actionDefaults = UserDefaults(suiteName: actionSuite)!
+defer { actionDefaults.removePersistentDomain(forName: actionSuite) }
+let actionSettings = AppSettings(defaults: actionDefaults)
+actionSettings.ruleMode = .includeApps
+actionSettings.applicationPaths = ["/Applications/Safari.app", "/Applications/ChatGPT.app", "/Applications/Preview.app"]
+check(actionSettings.quitAction(for: "/Applications/Safari.app") == .quit,
+      "Listed apps must default to normal quit")
+check(actionSettings.effectiveQuitAction(for: "/Applications/Safari.app") == .quit,
+      "Included apps defaulting to quit must close normally")
+check(actionSettings.effectiveQuitAction(for: "/Applications/Notes.app") == nil,
+      "Unlisted apps in include mode must stay running")
+
+actionSettings.setQuitAction(.forceQuit, for: "/Applications/ChatGPT.app")
+actionSettings.setQuitAction(.keepRunning, for: "/Applications/Preview.app")
+let reloadedActions = AppSettings(defaults: actionDefaults)
+check(reloadedActions.quitAction(for: "/Applications/ChatGPT.app") == .forceQuit,
+      "Force quit action must persist")
+check(reloadedActions.effectiveQuitAction(for: "/Applications/ChatGPT.app") == .forceQuit,
+      "Force quit action must be returned in include mode")
+check(reloadedActions.quitAction(for: "/Applications/Preview.app") == .keepRunning,
+      "Keep running action must persist")
+check(reloadedActions.effectiveQuitAction(for: "/Applications/Preview.app") == nil,
+      "Keep running apps must stay running in background")
+
+reloadedActions.setQuitAction(.quit, for: "/Applications/ChatGPT.app")
+check((actionDefaults.dictionary(forKey: "SwiftQuitAppActions") as? [String: String])?["/Applications/ChatGPT.app"] == nil,
+      "Resetting an app action to default quit must keep defaults sparse")
+
+reloadedActions.ruleMode = .excludeApps
+check(reloadedActions.effectiveQuitAction(for: "/Applications/Safari.app") == nil,
+      "Excluded apps must remain running in exclude mode")
+check(reloadedActions.effectiveQuitAction(for: "/Applications/Notes.app") == .quit,
+      "Unlisted apps in exclude mode must quit normally")
+
+reloadedActions.removeApplication(at: "/Applications/Preview.app")
+check(reloadedActions.quitAction(for: "/Applications/Preview.app") == .quit,
+      "Removing an app must clear its per-app action")
+reloadedActions.setQuitAction(.forceQuit, for: "/Applications/Safari.app")
+reloadedActions.clearApplications()
+check(reloadedActions.applicationPaths.isEmpty && reloadedActions.appActions.isEmpty,
+      "Clearing applications must clear all per-app actions")
+
 print("Passed \(checks) settings and login migration checks")
