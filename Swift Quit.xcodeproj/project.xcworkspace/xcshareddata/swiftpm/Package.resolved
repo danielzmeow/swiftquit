@@ -1,4 +1,5 @@
 {
+  "originHash" : "796124850444ebfb9fa2ba5b0f3a6658236b0a6f7fe08b8daef19cc0a76f276d",
   "pins" : [
     {
       "identity" : "axswift",
@@ -10,12 +11,12 @@
       }
     },
     {
-      "identity" : "launchatlogin",
+      "identity" : "kubai-icons-swift",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/sindresorhus/LaunchAtLogin",
+      "location" : "https://github.com/kubai087/kubai-icons-swift",
       "state" : {
-        "branch" : "main",
-        "revision" : "e8171b3e38a2816f579f58f3dac1522aa39efe41"
+        "revision" : "55a30f666e84e97502a4f25888098f33887a2025",
+        "version" : "0.28.2"
       }
     },
     {
@@ -50,10 +51,9 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/tmandry/Swindler",
       "state" : {
-        "branch" : "main",
         "revision" : "fe91886c6ade612d31ef939f6a4932cf27115562"
       }
     }
   ],
-  "version" : 2
+  "version" : 3
 }
